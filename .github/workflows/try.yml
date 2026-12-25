@@ -1,0 +1,30 @@
+name: try embree
+on: { push: { branches: [try-embree] } }
+permissions: { contents: read }
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, recipe: before, shared: "False" }
+          - { os: windows-2022, recipe: after, shared: "False" }
+          - { os: windows-2022, recipe: after, shared: "True" }
+          - { os: ubuntu-24.04, recipe: after, shared: "False" }
+    name: ${{ matrix.os }} ${{ matrix.recipe }} shared=${{ matrix.shared }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install conan && conan --version && conan profile detect && conan profile show
+      - if: matrix.recipe == 'before'
+        run: |
+          python - <<'P'
+          p="recipes/embree/all/conanfile.py"; t=open(p).read()
+          t=t.replace('"embree_avx2", "embree_avx512"])\n            if self._has_neon','"embree_avx2"])\n                if not is_msvc(self):\n                    self.cpp_info.libs.append("embree_avx512")\n            if self._has_neon'); open(p,"w").write(t)
+          P
+          grep -n -A3 'embree_sse42' recipes/embree/all/conanfile.py
+      - run: conan create recipes/embree/all --version 4.4.1 -o "embree/*:shared=${{ matrix.shared }}" --build=missing -s compiler.cppstd=17
+      - if: always()
+        run: find ~/.conan2/p -path '*p/lib/*embree*' -name '*.*' | sed 's#.*/p/lib/##' | sort -u
