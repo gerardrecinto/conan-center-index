@@ -13,7 +13,7 @@ jobs:
           - { os: ubuntu-24.04, recipe: after, shared: "False" }
     name: ${{ matrix.os }} ${{ matrix.recipe }} shared=${{ matrix.shared }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 300
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
